@@ -422,6 +422,14 @@ def _mock_scores(jobs: list[dict]) -> list[dict]:
     return out
 
 
+def data_updated_label(df: pd.DataFrame) -> str:
+    """When the data were last refreshed by the pipeline (not the current time)."""
+    if LOCAL_MODE and local_db.last_run():
+        return f"Data updated {local_db.last_run().strftime('%d.%m. %H:%M')}"
+    latest = pd.to_datetime(df.get("date_scraped"), errors="coerce").max() if "date_scraped" in df else None
+    return f"Newest job from {latest:%d.%m.%Y}" if latest is not None and not pd.isna(latest) else ""
+
+
 def data_version() -> str:
     """Changes whenever the data source or the local database changes, so the
     cached data is reloaded right after a pipeline run or a switch of source."""
@@ -702,7 +710,7 @@ def render_sidebar(df: pd.DataFrame) -> pd.DataFrame:
 
         st.markdown(
             f'<div style="text-align:center;font-size:0.72rem;color:#9CA3AF;margin-top:0.75rem;">'
-            f'Updated {datetime.now(timezone.utc).strftime("%H:%M UTC")}</div>',
+            f'{data_updated_label(df)}</div>',
             unsafe_allow_html=True,
         )
 
@@ -1032,7 +1040,9 @@ def main():
     """, unsafe_allow_html=True)
 
     st.caption("Data: " + ("local database (data/jobs.db)" if LOCAL_MODE
-                           else "demo data" if DEMO_MODE else "BigQuery"))
+                           else "demo data" if DEMO_MODE else "BigQuery")
+               + (f" · last pipeline run {local_db.last_run().strftime('%d.%m.%Y %H:%M')}"
+                  if LOCAL_MODE and local_db.last_run() else ""))
 
     if DEMO_MODE:
         st.markdown("""

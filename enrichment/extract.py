@@ -346,6 +346,17 @@ def save_extracted(data: dict, path: Path = EXTRACTED_PATH) -> None:
     tmp.replace(path)
 
 
+def unload_model() -> None:
+    """Free the model's memory right away instead of after keep_alive (~4 GB on
+    an 8 GB Mac). The Ollama server keeps running; the next request loads it again."""
+    try:
+        requests.post(f"{OLLAMA_URL}/api/generate",
+                      json={"model": OLLAMA_MODEL, "keep_alive": 0}, timeout=(5, 30))
+        print(f"[extract] model {OLLAMA_MODEL} unloaded from memory")
+    except Exception as e:                      # never fail the run because of this
+        print(f"[extract] could not unload the model: {e}")
+
+
 def ollama_ready() -> str | None:
     """None if Ollama answers and has the model, otherwise a message saying what to do."""
     try:
@@ -413,6 +424,8 @@ def run_extraction(limit: int = MAX_EXTRACTIONS_PER_RUN, job_ids: list[str] | No
             failed += 1
             print(f"FAILED: {e}")
     print(f"[extract] done. extracted={done} failed={failed} total stored={len(extracted)}")
+    if todo:
+        unload_model()
     return {"extracted": done, "failed": failed, "waiting": skipped.get("over_limit", 0),
             "total": len(extracted)}
 

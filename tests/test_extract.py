@@ -146,6 +146,16 @@ class TestLimits(unittest.TestCase):
         self.assertEqual(out["stack_nice_to_have"], [".NET"])
 
 
+class TestUnload(unittest.TestCase):
+    def test_unload_asks_ollama_to_drop_the_model_and_never_raises(self):
+        with mock.patch.object(ex.requests, "post") as post:
+            ex.unload_model()
+        body = post.call_args.kwargs["json"]
+        self.assertEqual((body["model"], body["keep_alive"]), (ex.OLLAMA_MODEL, 0))
+        with mock.patch.object(ex.requests, "post", side_effect=ConnectionError("down")):
+            ex.unload_model()                       # no exception
+
+
 class TestParse(unittest.TestCase):
     def test_text_around_json_is_ignored(self):
         self.assertEqual(ex.parse_json_answer('Here: {"a": 1} hope it helps'), {"a": 1})

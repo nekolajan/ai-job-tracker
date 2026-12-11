@@ -135,6 +135,18 @@ ORDER BY j.score IS NULL, j.score DESC, j.scraped_at DESC
 """
 
 
+def last_run(db_path: Path = DB_PATH):
+    """Local time of the newest ranking in the database, i.e. when the pipeline
+    last finished; None if unknown."""
+    if not db_path.exists():
+        return None
+    with connect(db_path) as con:
+        value = con.execute("SELECT MAX(ranked_at) FROM jobs").fetchone()[0]
+    if not value:
+        return None
+    return datetime.fromisoformat(value).astimezone()
+
+
 def load_for_dashboard(db_path: Path = DB_PATH):
     import pandas as pd
     with connect(db_path) as con:
